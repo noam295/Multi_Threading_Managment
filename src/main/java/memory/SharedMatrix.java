@@ -14,34 +14,59 @@ public class SharedMatrix {
         if (matrix == null) {
             throw new IllegalArgumentException("SharedMatrix Error: Matrix is empty");
         }
-        loadRowMajor(matrix);
+        if (!checkRaggedData(matrix)) {
+            throw new IllegalArgumentException("SharedMatrix Error: Ragged matrix data provided");
+        }
+        loadRowMajor(matrix); // reuse loadRowMajor to initialize
     }
 
     public void loadRowMajor(double[][] matrix) {
         // TODO: replace internal data with new row-major matrix
-        SharedVector[] newVectors = new SharedVector[matrix.length];
-        for (int i = 0; i < matrix.length; i++) {
-            newVectors[i] = new SharedVector(matrix[i], VectorOrientation.ROW_MAJOR);
+        // validate input
+        if (matrix == null || matrix.length == 0) {
+            throw new IllegalArgumentException("Cannot load empty matrix or null matrix");
         }
-        vectors = newVectors;
+
+        SharedVector[] oldVectors = this.vectors;
+        acquireAllVectorWriteLocks(oldVectors);
+        try {// use try-finally to ensure locks are released
+
+            SharedVector[] newVectors = new SharedVector[matrix.length];
+            for (int i = 0; i < matrix.length; i++) {
+                newVectors[i] = new SharedVector(matrix[i], VectorOrientation.ROW_MAJOR);
+            }
+            this.vectors = newVectors;
+        } finally {
+            releaseAllVectorWriteLocks(oldVectors);
+        }
     }
 
     public void loadColumnMajor(double[][] matrix) {
         // TODO: replace internal data with new column-major matrix
-        if (matrix == null || matrix.length == 0 || matrix[0].length == 0) {
-            throw new IllegalArgumentException("SharedMatrix Error: Matrix is empty");
+        // validate input
+        if (matrix == null || matrix.length == 0) {
+            throw new IllegalArgumentException("Cannot load empty matrix or null matrix");
         }
-        int rows = matrix.length;
-        int cols = matrix[0].length;
-        SharedVector[] newVectors = new SharedVector[cols];
-        for (int j = 0; j < cols; j++) {
-            double[] newCol = new double[rows];
-            for (int i = 0; i < rows; i++) {
-                newCol[i] = matrix[i][j];
+        if (!checkRaggedData(matrix)) {
+            throw new IllegalArgumentException("SharedMatrix Error: Ragged matrix data provided");
+        }
+        SharedVector[] oldVectors = this.vectors;
+        acquireAllVectorWriteLocks(oldVectors);
+        try {// use try-finally to ensure locks are released
+            int rows = matrix.length;
+            int cols = matrix[0].length;
+            SharedVector[] newVectors = new SharedVector[cols];
+            for (int j = 0; j < cols; j++) {
+                double[] newCol = new double[rows];
+                for (int i = 0; i < rows; i++) {
+                    newCol[i] = matrix[i][j];
+                }
+                newVectors[j] = new SharedVector(newCol, VectorOrientation.COLUMN_MAJOR);
             }
-            newVectors[j] = new SharedVector(newCol, VectorOrientation.COLUMN_MAJOR);
+            this.vectors = newVectors;
+        } finally {
+            releaseAllVectorWriteLocks(oldVectors);
         }
-        this.vectors = newVectors;
     }
 
     public double[][] readRowMajor() {
@@ -89,6 +114,7 @@ public class SharedMatrix {
 
     public SharedVector get(int index) {
         // TODO: return vector at index
+        // validate index
         if (index < 0 || index >= vectors.length) {
             throw new IllegalArgumentException("Index out of bounds");
         }
@@ -100,12 +126,16 @@ public class SharedMatrix {
 
     public int length() {
         // TODO: return number of stored vectors
+        if (vectors == null) {
+            throw new IllegalStateException("Matrix is empty");
+        }
         return vectors.length;
     }
 
     public VectorOrientation getOrientation() {
         // TODO: return orientation
-        if (vectors.length == 0 || vectors == null) {
+        // validate state to prevent NPE
+        if (vectors == null || vectors.length == 0) {
             throw new IllegalStateException("Matrix is empty");
         }
         return vectors[0].getOrientation();
@@ -114,6 +144,9 @@ public class SharedMatrix {
     private void acquireAllVectorReadLocks(SharedVector[] vecs) {
         // TODO: acquire read lock for each vector
         // read lock cannot cause deadlock , the order does not matter.
+        if (vecs == null || vecs.length == 0) {
+            return;
+        }
         for (int i = 0; i < vecs.length; i++) {
             vecs[i].readLock();
         }
@@ -122,6 +155,9 @@ public class SharedMatrix {
     private void releaseAllVectorReadLocks(SharedVector[] vecs) {
         // TODO: release read locks
         // release in reverse order for cleanliness
+        if (vecs == null || vecs.length == 0) {
+            return;
+        }
         for (int i = vecs.length - 1; i >= 0; i--) {
             vecs[i].readUnlock();
         }
@@ -130,6 +166,9 @@ public class SharedMatrix {
     private void acquireAllVectorWriteLocks(SharedVector[] vecs) {
         // TODO: acquire write lock for each vector
         // acquire in order to prevent deadlock
+        if (vecs == null || vecs.length == 0) {
+            return;
+        }
         for (int i = 0; i < vecs.length; i++) {
             vecs[i].writeLock();
         }
@@ -138,8 +177,21 @@ public class SharedMatrix {
     private void releaseAllVectorWriteLocks(SharedVector[] vecs) {
         // TODO: release write locks
         // release in reverse order for cleanliness
+        if (vecs == null || vecs.length == 0) {
+            return;
+        }
         for (int i = vecs.length - 1; i >= 0; i--) {
             vecs[i].writeUnlock();
         }
+    }
+
+    // Checks for ragged data in input matrix
+    private boolean checkRaggedData(double[][] matrix) {
+        int rowlength = matrix[0].length;
+        for (int i = 1; i < matrix.length; i++) {
+            if (matrix[i].length != rowlength)
+                return false;
+        }
+        return true;
     }
 }
