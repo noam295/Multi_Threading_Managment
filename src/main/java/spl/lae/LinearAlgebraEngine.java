@@ -15,12 +15,10 @@ public class LinearAlgebraEngine {
     private TiredExecutor executor;
 
     public LinearAlgebraEngine(int numThreads) {
-        // TODO: create executor with given thread count
         executor = new TiredExecutor(numThreads);
     }
 
     public ComputationNode run(ComputationNode computationRoot) {
-        // TODO: resolve computation tree step by step until final matrix is produced
         try {
             computationRoot.associativeNesting(); // optimize tree by the correct order of operations
             // repeatedly find and resolve computable nodes until root is resolved (matrix)
@@ -49,8 +47,6 @@ public class LinearAlgebraEngine {
     }
 
     public void loadAndCompute(ComputationNode node) {
-        // TODO: load operand matrices
-        // TODO: create compute tasks & submit tasks to executor
         List<ComputationNode> children = node.getChildren(); // get operand and child nodes
         leftMatrix.loadRowMajor(children.get(0).getMatrix()); // load left matrix
         List<Runnable> tasks = null; // tasks to submit to executor to compute the node
@@ -108,7 +104,6 @@ public class LinearAlgebraEngine {
     }
 
     public List<Runnable> createAddTasks() {
-        // TODO: return tasks that perform row-wise addition
         List<Runnable> tasks = new ArrayList<Runnable>();
         for (int i = 0; i < leftMatrix.length(); i++) {
             final int rowIndex = i;
@@ -122,7 +117,6 @@ public class LinearAlgebraEngine {
     }
 
     public List<Runnable> createMultiplyTasks() {
-        // TODO: return tasks that perform row × matrix multiplication
         List<Runnable> tasks = new ArrayList<Runnable>();
         for (int i = 0; i < leftMatrix.length(); i++) {
             final int rowIndex = i;
@@ -135,7 +129,6 @@ public class LinearAlgebraEngine {
     }
 
     public List<Runnable> createNegateTasks() {
-        // TODO: return tasks that negate rows
         List<Runnable> tasks = new ArrayList<Runnable>();
         for (int i = 0; i < leftMatrix.length(); i++) {
             final int rowIndex = i;
@@ -148,7 +141,6 @@ public class LinearAlgebraEngine {
     }
 
     public List<Runnable> createTransposeTasks() {
-        // TODO: return tasks that transpose rows
         List<Runnable> tasks = new ArrayList<Runnable>();
         for (int i = 0; i < leftMatrix.length(); i++) {
             final int rowIndex = i;
@@ -161,7 +153,6 @@ public class LinearAlgebraEngine {
     }
 
     public String getWorkerReport() {
-        // TODO: return summary of worker activity
         return executor.getWorkerReport(); // use executor's method to get the report
     }
 

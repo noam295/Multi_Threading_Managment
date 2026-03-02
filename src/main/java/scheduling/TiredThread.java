@@ -58,7 +58,6 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
      * it throws IllegalStateException.
      */
     public void newTask(Runnable task) {
-        // TODO
         // try to put the task into the handoff queue without blocking, if the queue is full, throw exception
         if (!handoff.offer(task)) {
             throw new IllegalStateException("Worker " + this.id + " is not ready to accept a new task.");
@@ -70,7 +69,6 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
      * Inserts a poison pill so the worker wakes up and exits.
      */
     public void shutdown() {
-        // TODO
         // insert the poison pill into the handoff queue
         // if handoff is full, block until space is available
         try {
@@ -85,7 +83,6 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
 
      @Override
     public void run() {
-        // TODO
         try { // catch InterruptedException from handoff.take()
             while (alive.get()) {
 
@@ -123,7 +120,6 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
    
     @Override
     public int compareTo(TiredThread o) {
-        // TODO
         return Double.compare(this.getFatigue(), o.getFatigue()); // compare based on fatigue
     }
 

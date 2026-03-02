@@ -2,19 +2,15 @@ package spl.lae;
 
 import java.io.IOException;
 import java.text.ParseException;
-
 import parser.*;
 import memory.*;
 import scheduling.*;
-
 import java.util.ArrayList;
 import java.util.List;
 
 public class Main {
   public static void main(String[] args) throws IOException {
     
-    //we added some print statments for easier debugging and understanding the flow of the program
- 
     System.out.println("Linear Algebra Engine started.");
     // Validate command-line arguments, expecting 3 arguments: num_threads, input_file, output_file
     if (args.length != 3) {

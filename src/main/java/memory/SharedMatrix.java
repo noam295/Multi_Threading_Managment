@@ -5,12 +5,10 @@ public class SharedMatrix {
     private volatile SharedVector[] vectors = {}; // underlying vectors
 
     public SharedMatrix() {
-        // TODO: initialize empty matrix
         vectors = new SharedVector[0];
     }
 
     public SharedMatrix(double[][] matrix) {
-        // TODO: construct matrix as row-major SharedVectors
         if (matrix == null) {
             throw new IllegalArgumentException("SharedMatrix Error: Matrix is empty");
         }
@@ -21,7 +19,6 @@ public class SharedMatrix {
     }
 
     public void loadRowMajor(double[][] matrix) {
-        // TODO: replace internal data with new row-major matrix
         // validate input
         if (matrix == null || matrix.length == 0) {
             throw new IllegalArgumentException("Cannot load empty matrix or null matrix");
@@ -42,7 +39,6 @@ public class SharedMatrix {
     }
 
     public void loadColumnMajor(double[][] matrix) {
-        // TODO: replace internal data with new column-major matrix
         // validate input
         if (matrix == null || matrix.length == 0) {
             throw new IllegalArgumentException("Cannot load empty matrix or null matrix");
@@ -70,7 +66,6 @@ public class SharedMatrix {
     }
 
     public double[][] readRowMajor() {
-        // TODO: return matrix contents as a row-major double[][]
         SharedVector[] activeVectors = this.vectors; // create local reference to avoid case some
                                                      // thread updates the matrix using load while we read
 
@@ -113,7 +108,6 @@ public class SharedMatrix {
     }
 
     public SharedVector get(int index) {
-        // TODO: return vector at index
         // validate index
         if (index < 0 || index >= vectors.length) {
             throw new IllegalArgumentException("Index out of bounds");
@@ -125,7 +119,6 @@ public class SharedMatrix {
     }
 
     public int length() {
-        // TODO: return number of stored vectors
         if (vectors == null) {
             throw new IllegalStateException("Matrix is empty");
         }
@@ -133,7 +126,6 @@ public class SharedMatrix {
     }
 
     public VectorOrientation getOrientation() {
-        // TODO: return orientation
         // validate state to prevent NPE
         if (vectors == null || vectors.length == 0) {
             throw new IllegalStateException("Matrix is empty");
@@ -142,7 +134,6 @@ public class SharedMatrix {
     }
 
     private void acquireAllVectorReadLocks(SharedVector[] vecs) {
-        // TODO: acquire read lock for each vector
         // read lock cannot cause deadlock , the order does not matter.
         if (vecs == null || vecs.length == 0) {
             return;
@@ -153,7 +144,6 @@ public class SharedMatrix {
     }
 
     private void releaseAllVectorReadLocks(SharedVector[] vecs) {
-        // TODO: release read locks
         // release in reverse order for cleanliness
         if (vecs == null || vecs.length == 0) {
             return;
@@ -164,7 +154,6 @@ public class SharedMatrix {
     }
 
     private void acquireAllVectorWriteLocks(SharedVector[] vecs) {
-        // TODO: acquire write lock for each vector
         // acquire in order to prevent deadlock
         if (vecs == null || vecs.length == 0) {
             return;
@@ -175,7 +164,6 @@ public class SharedMatrix {
     }
 
     private void releaseAllVectorWriteLocks(SharedVector[] vecs) {
-        // TODO: release write locks
         // release in reverse order for cleanliness
         if (vecs == null || vecs.length == 0) {
             return;

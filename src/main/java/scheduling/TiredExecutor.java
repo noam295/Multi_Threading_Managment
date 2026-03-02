@@ -13,7 +13,6 @@ public class TiredExecutor {
     private final AtomicInteger inFlight = new AtomicInteger(0);
 
     public TiredExecutor(int numThreads) {
-        // TODO
         if (numThreads < 1) {
             throw new IllegalArgumentException("numThreads must be at least 1");
         }
@@ -27,7 +26,6 @@ public class TiredExecutor {
     }
 
     public void submit(Runnable task) {
-        // TODO
         if (task == null) {
             throw new IllegalArgumentException("task cannot be null");
         }
@@ -78,7 +76,6 @@ public class TiredExecutor {
     }
 
     public void shutdown() throws InterruptedException {
-        // TODO
         for (int i = 0; i < workers.length; i++) {
             workers[i].shutdown();
         }
@@ -92,7 +89,6 @@ public class TiredExecutor {
     }
 
     public synchronized String getWorkerReport() {
-        // TODO: return readable statistics for each worker
         String report = "";
         for (int i = 0; i < workers.length; i++) {
             TiredThread worker = workers[i];
