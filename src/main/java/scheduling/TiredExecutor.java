@@ -1,9 +1,7 @@
 package scheduling;
 
 import java.util.concurrent.PriorityBlockingQueue;
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class TiredExecutor {
@@ -11,6 +9,7 @@ public class TiredExecutor {
     private final TiredThread[] workers;
     private final PriorityBlockingQueue<TiredThread> idleMinHeap = new PriorityBlockingQueue<>();
     private final AtomicInteger inFlight = new AtomicInteger(0);
+    private boolean shutdown; // Guarded by this executor
 
     public TiredExecutor(int numThreads) {
         if (numThreads < 1) {
@@ -19,7 +18,12 @@ public class TiredExecutor {
         workers = new TiredThread[numThreads];
         for (int i = 0; i < numThreads; i++) {
             double fatigueFactor = 0.5 + Math.random(); // creates fatigue factor between 0.5 and 1.5
-            workers[i] = new TiredThread(i, fatigueFactor);
+            workers[i] = new TiredThread(i, fatigueFactor) {
+                @Override
+                void taskCompleted() {
+                    workerBecameIdle(this);
+                }
+            };
             workers[i].start(); // start the worker thread, will wait for tasks
             idleMinHeap.add(workers[i]); // add all workers to the idle min-heap
         }
@@ -29,31 +33,29 @@ public class TiredExecutor {
         if (task == null) {
             throw new IllegalArgumentException("task cannot be null");
         }
-        try {
-            TiredThread worker = idleMinHeap.take(); // take least tired idle worker
+        synchronized (this) {
             try {
-                // wrap the task to notify executor when done
-                Runnable wrappedTask = () -> {
-                    try {
-                        task.run();
-                    } finally {
-                        // Notify executor that worker is idle after task completes
-                        workerBecameIdle(worker);
-                    }
-                };
-                // assign task to worker
-                worker.newTask(wrappedTask);
-                inFlight.incrementAndGet(); // only increment if task was successfully assigned
-            } catch (IllegalStateException e) {
-                // If task assignment failed, put worker back in heap
-                idleMinHeap.add(worker);
-                throw e; //throw exception , for debugging purposes
+                while (!shutdown && idleMinHeap.isEmpty()) {
+                    wait();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Task submission interrupted", e);
             }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            // If interrupted while waiting for a worker, the task is lost
-            // This is an exceptional case - normally workers should be available
-            System.err.println("Task submission interrupted: " + e.getMessage());
+            if (shutdown) {
+                throw new IllegalStateException("Executor has been shut down");
+            }
+            TiredThread worker = idleMinHeap.remove(); // Least fatigued idle worker
+            // Register before publishing the task: even an immediate task can finish now.
+            inFlight.incrementAndGet();
+            try {
+                worker.newTask(task);
+            } catch (RuntimeException e) {
+                inFlight.decrementAndGet();
+                idleMinHeap.add(worker);
+                notifyAll();
+                throw e;
+            }
         }
     }
 
@@ -69,13 +71,17 @@ public class TiredExecutor {
                     this.wait(); // go to sleep until notified that all tasks is finished
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
-                    System.err.println("Waiting for tasks interrupted: " + e.getMessage());
+                    throw new IllegalStateException("Waiting for tasks interrupted", e);
                 }
             }
         }
     }
 
     public void shutdown() throws InterruptedException {
+        synchronized (this) {
+            shutdown = true;
+            notifyAll(); // Wake submitters waiting for an idle worker so they can reject.
+        }
         for (int i = 0; i < workers.length; i++) {
             workers[i].shutdown();
         }
@@ -100,14 +106,12 @@ public class TiredExecutor {
 
     }
 
-    // Helper function called by the lambda when the worker becomes idle
-    public void workerBecameIdle(TiredThread w) {
+    // Called only after the worker has updated its statistics and cleared busy.
+    public synchronized void workerBecameIdle(TiredThread w) {
+        // Fatigue stays unchanged while queued, so reinsertion restores heap order.
         idleMinHeap.add(w);
-        if (inFlight.decrementAndGet() == 0) {
-            synchronized (this) {
-                notifyAll();
-            }
-        }
+        inFlight.decrementAndGet();
+        notifyAll(); // Both batch waiters and submitters may now make progress.
     }
 
     // function to get the workers for testing purposes only

@@ -13,7 +13,7 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
     private final int id; // Worker index assigned by the executor
     private final double fatigueFactor; // Multiplier for fatigue calculation
 
-    private final AtomicBoolean alive = new AtomicBoolean(true); // Indicates if the worker should keep running
+    private final AtomicBoolean alive = new AtomicBoolean(true); // Indicates if the worker still accepts tasks
 
     // Single-slot handoff queue; executor will put tasks here
     private final BlockingQueue<Runnable> handoff = new ArrayBlockingQueue<>(1);
@@ -57,7 +57,10 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
      * This method is non-blocking: if the worker is not ready to accept a task,
      * it throws IllegalStateException.
      */
-    public void newTask(Runnable task) {
+    public synchronized void newTask(Runnable task) {
+        if (!alive.get()) {
+            throw new IllegalStateException("Worker " + this.id + " has been shut down.");
+        }
         // try to put the task into the handoff queue without blocking, if the queue is full, throw exception
         if (!handoff.offer(task)) {
             throw new IllegalStateException("Worker " + this.id + " is not ready to accept a new task.");
@@ -69,22 +72,34 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
      * Inserts a poison pill so the worker wakes up and exits.
      */
     public void shutdown() {
-        // insert the poison pill into the handoff queue
-        // if handoff is full, block until space is available
-        try {
-            this.handoff.put(POISON_PILL);
-            this.alive.set(false); // set the alive flag to false
-
-        } catch (InterruptedException e) {
+        synchronized (this) {
+            if (!alive.compareAndSet(true, false)) {
+                return;
+            }
+        }
+        // Ensure the termination signal is delivered even if the caller is interrupted.
+        boolean interrupted = false;
+        while (true) {
+            try {
+                handoff.put(POISON_PILL);
+                break;
+            } catch (InterruptedException e) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) {
             Thread.currentThread().interrupt();
-            System.err.println("Shutdown interrupted: " + e.getMessage());
         }
     }
 
-     @Override
+    // Executor hook; standalone workers do not need a completion notification.
+    void taskCompleted() {
+    }
+
+    @Override
     public void run() {
         try { // catch InterruptedException from handoff.take()
-            while (alive.get()) {
+            while (true) { // Drain accepted tasks before consuming the poison pill.
 
                 Runnable task = handoff.take(); // block until a task is available
                 // check for poison pill before executing to ensure we dont set busy to true unnecessarily
@@ -108,6 +123,7 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
                     timeUsed.addAndGet(workDuration);
                     busy.set(false);
                     idleStartTime.set(System.nanoTime());
+                    taskCompleted();
                 }
             }
 
